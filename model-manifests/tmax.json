@@ -1,0 +1,31 @@
+{
+  "repo": "hamishivi/tmax-v1.1-2b",
+  "revision": "6250a258a73f59298a0c9a28e8eeb07b7a673fca",
+  "published_weight_bytes": 3763692048,
+  "files": {
+    "chat_template.jinja": {
+      "bytes": 7755,
+      "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+    },
+    "config.json": {
+      "bytes": 1790,
+      "sha256": "e84dcf42ef68dc2c541cc265f6c466413f139074ec359b64d22961761874be5c"
+    },
+    "generation_config.json": {
+      "bytes": 115,
+      "sha256": "716e09da441dea847d26ef2cb687ea2d661f1ec9751f7b74c2a58686463e456d"
+    },
+    "model.safetensors": {
+      "bytes": 3763692048,
+      "sha256": "415680f03786a205da9cc4d09454c9ffc6f31086346e374d25e946f4755bf435"
+    },
+    "tokenizer.json": {
+      "bytes": 19989343,
+      "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4"
+    },
+    "tokenizer_config.json": {
+      "bytes": 1098,
+      "sha256": "83febe739ecefd99f984f546dfdc10149cedf293b9ee0291b99894341188b613"
+    }
+  }
+}

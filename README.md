@@ -1,0 +1,7 @@
+# CPU execution qualification
+
+A manually dispatched development test of Harbor 0.28.0's built-in Terminus-2 and the public `hamishivi/tmax-v1.1-2b` checkpoint, using an authored, nonbenchmark sorting fixture. This public repository accepts no private checkpoints, evaluation holdouts, research data, or secrets.
+
+The `workflow_dispatch` workflow uses standard free public-repository Ubuntu runners. It first checks a do-nothing negative control and a known-good Oracle solution with Harbor's verifier. A successful control permits one or two independent model jobs; each repeats the Oracle and runs the unchanged stock agent against the same checksummed fixture. The endpoint runs locally with greedy CPU inference. Trial success requires reward 1, exact observed output bytes, a generated-token receipt, and a native trajectory containing a bash command and terminal observation. Result files and environment receipts are downloadable workflow artifacts for three days. All tasks and inputs in this repository and those artifacts are public.
+
+Harbor and its complete dependency set are version-pinned, the Harbor wheel is SHA-256 verified, the public model revision and every checkpoint file are SHA-256 checked, and GitHub Actions are pinned by commit. The Docker base is digest-pinned; Debian package versions installed in the image are not yet pinned. The generated image ID and runtime environment are captured but this does not by itself freeze a reproducible image. No model training occurs. This is a capability qualification, not a benchmark score.

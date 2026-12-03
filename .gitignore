@@ -1,0 +1,6 @@
+.harbor/
+.model/
+.models/
+logs/
+reports/
+__pycache__/
