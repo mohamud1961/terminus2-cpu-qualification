@@ -1,0 +1,1 @@
+Read `/app/input.txt`. Save a file at `/app/sorted.txt` containing the same lines in ascending lexicographic order, with one item per line and a final newline. Keep the original file unchanged. Do not merely describe the result; create the file.

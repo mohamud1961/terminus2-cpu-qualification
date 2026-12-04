@@ -1,0 +1,44 @@
+name: Snapshot-pinned fixture controls
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  control:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.9'
+      - name: Capture environment and verify fixture
+        run: |
+          bash scripts/environment.sh
+          sha256sum -c task-snapshot-fixture.sha256
+          docker ps -aq --no-trunc | sort > reports/containers-before.txt
+      - name: Install Harbor and run snapshot controls
+        env:
+          TASK_PATH: task-portable-snapshot
+          CAPTURE_TASK_IMAGE: 1
+        run: |
+          bash scripts/install-harbor.sh
+          bash scripts/control.sh
+      - name: Record retained task image and package versions
+        if: always()
+        run: bash scripts/capture-task-image.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: snapshot-control-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            logs/
+            reports/
+          if-no-files-found: warn
+          retention-days: 3
