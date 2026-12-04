@@ -15,6 +15,12 @@ a=p.parse_args()
 torch.set_num_threads(4);torch.set_num_interop_threads(1)
 t=AutoTokenizer.from_pretrained(a.model_path,local_files_only=True,trust_remote_code=False)
 m=AutoModelForCausalLM.from_pretrained(a.model_path,local_files_only=True,trust_remote_code=False,dtype=torch.bfloat16).eval()
+# Respect both the checkpoint generation EOS and the tokenizer's chat EOS.
+# Some checkpoints declare different tokens for end-of-text and end-of-turn.
+eos_ids=[]
+for declared in (m.generation_config.eos_token_id,t.eos_token_id):
+ for token in (declared if isinstance(declared,(list,tuple)) else [declared]):
+  if token is not None and token not in eos_ids:eos_ids.append(token)
 class Server(BaseHTTPRequestHandler):
  def result(self,status,value):
   b=json.dumps(value).encode()
@@ -50,15 +56,15 @@ class Server(BaseHTTPRequestHandler):
    return self.result(400,{'error':{'message':str(e),'type':'invalid_request_error'}})
   start=time.perf_counter()
   with torch.inference_mode():
-   z=m.generate(input_ids=x,attention_mask=torch.ones_like(x),max_new_tokens=cap,do_sample=False,pad_token_id=t.eos_token_id)
+   z=m.generate(input_ids=x,attention_mask=torch.ones_like(x),max_new_tokens=cap,do_sample=False,pad_token_id=t.eos_token_id,eos_token_id=eos_ids or None)
   out=z[0,count:];new=int(out.numel());seconds=time.perf_counter()-start
   raw=t.decode(out,skip_special_tokens=True)
-  eos=m.generation_config.eos_token_id
-  stopped=bool(new and int(out[-1]) in ([eos] if isinstance(eos,int) else (eos or [])))
+  stopped=bool(new and int(out[-1]) in eos_ids)
   finish='stop' if stopped or new<cap else 'length'
   ident='chatcmpl-'+uuid.uuid4().hex
   log={'id':ident,'model':a.model_id,'settings':{'cap':cap,'context':a.context,'temperature':0,'thinking':False},'request_options':sorted(q),
        'seconds':round(seconds,4),'input_tokens':count,'output_tokens':new,'finish_reason':finish,
+       'declared_eos_ids':eos_ids,'last_token_id':int(out[-1]) if new else None,
        'messages':h,'response':raw}
   with a.log.open('a') as fd:fd.write(json.dumps(log)+'\n')
   self.result(200,{'id':ident,'object':'chat.completion','created':int(time.time()),'model':a.model_id,
