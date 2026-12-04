@@ -9,6 +9,18 @@ on:
         required: true
         default: '1'
         options: ['1', '2']
+      fixture:
+        description: Task environment
+        type: choice
+        required: true
+        default: original
+        options: [original, snapshot]
+      agent_timeout:
+        description: Agent wall-clock multiplier (4 helps slower CPUs)
+        type: choice
+        required: true
+        default: '1'
+        options: ['1', '4']
 
 permissions:
   contents: read
@@ -30,19 +42,22 @@ jobs:
         with:
           python-version: '3.12.9'
       - name: Capture runner and execute a container
+        env:
+          FIXTURE: ${{ inputs.fixture }}
         run: |
           bash scripts/environment.sh
           docker run --rm hello-world@sha256:1e4c05b897a751332ce85c7e9449da2d93514ea2dea6dbb0e2753c9e949b2bfa
-          sha256sum -c task-fixture.sha256
+          bash scripts/select-fixture.sh
+          docker ps -aq --no-trunc | sort > reports/containers-before.txt
       - name: Install verified Harbor and run controls
+        env:
+          CAPTURE_TASK_IMAGE: 1
         run: |
           bash scripts/install-harbor.sh
           bash scripts/control.sh
-      - name: Capture image inventory
+      - name: Capture task image and package versions
         if: always()
-        run: |
-          mkdir -p reports
-          docker image ls --no-trunc > reports/docker-images.txt || true
+        run: bash scripts/capture-task-image.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -71,9 +86,12 @@ jobs:
         with:
           python-version: '3.12.9'
       - name: Capture runner and verify task
+        env:
+          FIXTURE: ${{ inputs.fixture }}
         run: |
           bash scripts/environment.sh
-          sha256sum -c task-fixture.sha256
+          bash scripts/select-fixture.sh
+          docker ps -aq --no-trunc | sort > reports/containers-before.txt
       - name: Install pinned execution environments
         run: |
           bash scripts/install-harbor.sh
@@ -85,16 +103,17 @@ jobs:
       - name: Download and verify public base checkpoint
         run: python scripts/download-model.py
       - name: Run native Oracle and Terminus-2 trials
+        env:
+          CAPTURE_TASK_IMAGE: 1
+          AGENT_TIMEOUT_MULTIPLIER: ${{ inputs.agent_timeout }}
         run: |
           export MODEL_PYTHON="$PWD/.model/bin/python"
           timeout 45m bash run_portable_docker.sh "$PWD/.models/tmax"
           python scripts/check-result.py oracle
           python scripts/check-result.py tmax
-      - name: Capture image inventory
+      - name: Capture task image and package versions
         if: always()
-        run: |
-          mkdir -p reports
-          docker image ls --no-trunc > reports/docker-images.txt || true
+        run: bash scripts/capture-task-image.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -9,11 +9,20 @@ harbor="${HARBOR_PY_ENV:-.harbor}/bin/harbor"
 export OPENAI_API_KEY=local-placeholder LITELLM_LOCAL_MODEL_COST_MAP=True LITELLM_TELEMETRY=False
 unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
 export NO_PROXY=127.0.0.1,localhost
+task_path="${TASK_PATH:-task-portable}"
+extra=()
+if [[ "${CAPTURE_TASK_IMAGE:-0}" == 1 ]]; then extra+=(--no-delete --environment-kwarg keep_containers=true); fi
+agent_timeout=()
+case "${AGENT_TIMEOUT_MULTIPLIER:-1}" in
+  1) ;;
+  4) agent_timeout+=(--agent-timeout-multiplier 4) ;;
+  *) echo "Unsupported agent timeout multiplier" >&2; exit 2 ;;
+esac
 weights="${1:?Pass the local TMax checkpoint directory}"
 python="${MODEL_PYTHON:?Set MODEL_PYTHON to the CPU torch/transformers Python path}"
 mkdir -p logs
 if [ ! -d logs/portable-oracle ]; then
- "$harbor" trials start -p task-portable -a oracle --env docker --trials-dir logs/portable-oracle
+ "$harbor" trials start -p "$task_path" -a oracle --env docker "${extra[@]}" --trials-dir logs/portable-oracle
 fi
 python3 - <<'PY'
 from pathlib import Path
@@ -32,7 +41,7 @@ for i in $(seq 1 45); do
  sleep 1
 done
 test -s logs/portable-health.json
-"$harbor" trials start -p task-portable -a terminus-2 --env docker -m openai/tmax-local --base-url http://127.0.0.1:18796/v1 \
+"$harbor" trials start -p "$task_path" -a terminus-2 --env docker "${extra[@]}" "${agent_timeout[@]}" -m openai/tmax-local --base-url http://127.0.0.1:18796/v1 \
  --agent-kwarg 'temperature=0' --agent-kwarg 'max_turns=4' --agent-kwarg 'proactive_summarization_threshold=1024' \
  --agent-kwarg 'model_info={"max_input_tokens":8192,"max_output_tokens":384,"input_cost_per_token":0,"output_cost_per_token":0}' \
  --trials-dir logs/portable-tmax
