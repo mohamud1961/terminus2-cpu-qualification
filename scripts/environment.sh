@@ -4,6 +4,9 @@ mkdir -p reports
 {
   uname -a
   getconf _NPROCESSORS_ONLN
+  lscpu 2>/dev/null || true
+  cat /proc/pressure/cpu 2>/dev/null || true
+  uptime
   free -h
   df -h .
   cat /sys/fs/cgroup/memory.max 2>/dev/null || true

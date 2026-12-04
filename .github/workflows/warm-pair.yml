@@ -1,0 +1,55 @@
+name: Same-runner CPU timing diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  timing:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.9'
+      - name: Capture environment and verify pinned fixture
+        env:
+          FIXTURE: snapshot
+        run: |
+          bash scripts/environment.sh
+          bash scripts/select-fixture.sh
+          docker ps -aq --no-trunc | sort > reports/containers-before.txt
+      - name: Install verified Harbor and model runtime
+        run: |
+          bash scripts/install-harbor.sh
+          python -m venv .model
+          .model/bin/python -m pip install --disable-pip-version-check 'pip==25.3'
+          .model/bin/python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-model.txt
+          .model/bin/python -m pip check
+          .model/bin/pip freeze --all > reports/model-freeze.txt
+      - name: Verify no-op and Oracle
+        env:
+          CAPTURE_TASK_IMAGE: 1
+        run: bash scripts/control.sh
+      - name: Download and verify public base checkpoint
+        run: python scripts/download-model.py
+      - name: Run same-runner warm timing and two native trials
+        run: timeout 35m bash scripts/warm-pair.sh
+      - name: Capture task image and package versions
+        if: always()
+        run: bash scripts/capture-task-image.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: warm-pair-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            logs/
+            reports/
+          if-no-files-found: warn
+          retention-days: 3
